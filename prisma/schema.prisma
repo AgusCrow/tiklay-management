@@ -1,9 +1,6 @@
 // This is your Prisma schema file,
 // learn more about it in the docs: https://pris.ly/d/prisma-schema
 
-// Looking for ways to speed up your queries, or scale easily with your serverless or edge functions?
-// Try Prisma Accelerate: https://pris.ly/cli/accelerate-init
-
 generator client {
   provider = "prisma-client-js"
 }
@@ -13,20 +10,291 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
+enum UserRole {
+  ADMIN
+  TEACHER
+  STUDENT
+}
+
+enum PaymentStatus {
+  PENDING
+  PAID
+  OVERDUE
+  CANCELLED
+}
+
+enum PaymentMethod {
+  CASH
+  TRANSFER
+  MERCADO_PAGO
+  CREDIT_CARD
+  DEBIT_CARD
+}
+
+enum AttendanceStatus {
+  PRESENT
+  ABSENT
+  LATE
+  EXCUSED
+}
+
+enum EventType {
+  WORKSHOP
+  PERFORMANCE
+  COMPETITION
+  SOCIAL
+}
+
 model User {
   id        String   @id @default(cuid())
   email     String   @unique
   name      String?
+  role      UserRole @default(STUDENT)
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+
+  // Relations
+  studentProfile Student?
+  teacherProfile Teacher?
+  payments       Payment[]
+  attendances    Attendance[]
+  eventTickets   EventTicket[]
+
+  @@map("users")
 }
 
-model Post {
-  id        String   @id @default(cuid())
-  title     String
-  content   String?
-  published Boolean  @default(false)
-  authorId  String
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+model Student {
+  id          String   @id @default(cuid())
+  userId      String   @unique
+  firstName   String
+  lastName    String
+  phone       String?
+  emergencyContact String?
+  emergencyPhone  String?
+  healthNotes String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  // Relations
+  user           User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  enrollments    Enrollment[]
+  payments       Payment[]
+  attendances    Attendance[]
+  eventTickets   EventTicket[]
+
+  @@map("students")
+}
+
+model Teacher {
+  id          String   @id @default(cuid())
+  userId      String   @unique
+  firstName   String
+  lastName    String
+  phone       String?
+  specialty   String?
+  hourlyRate  Float
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  // Relations
+  user           User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  classes        Class[]
+  teacherPayments TeacherPayment[]
+
+  @@map("teachers")
+}
+
+model Activity {
+  id          String   @id @default(cuid())
+  name        String
+  description String?
+  duration    Int      // in minutes
+  basePrice   Float
+  color       String?  // for calendar display
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  // Relations
+  classes Class[]
+
+  @@map("activities")
+}
+
+model Class {
+  id          String   @id @default(cuid())
+  activityId  String
+  teacherId   String
+  name        String
+  maxStudents Int      @default(20)
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  // Relations
+  activity  Activity    @relation(fields: [activityId], references: [id])
+  teacher   Teacher     @relation(fields: [teacherId], references: [id])
+  schedules Schedule[]
+  enrollments Enrollment[]
+  attendances Attendance[]
+
+  @@map("classes")
+}
+
+model Schedule {
+  id          String   @id @default(cuid())
+  classId     String
+  dayOfWeek   Int      // 0 = Sunday, 1 = Monday, etc.
+  startTime   String   // HH:MM format
+  endTime     String   // HH:MM format
+  room        String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  // Relations
+  class       Class        @relation(fields: [classId], references: [id])
+  attendances Attendance[]
+
+  @@map("schedules")
+}
+
+model Enrollment {
+  id         String   @id @default(cuid())
+  studentId  String
+  classId    String
+  enrolledAt DateTime @default(now())
+  isActive   Boolean  @default(true)
+
+  // Relations
+  student Student @relation(fields: [studentId], references: [id])
+  class   Class   @relation(fields: [classId], references: [id])
+
+  @@unique([studentId, classId])
+  @@map("enrollments")
+}
+
+model Attendance {
+  id          String           @id @default(cuid())
+  userId      String?
+  studentId   String
+  classId     String
+  scheduleId  String
+  date        DateTime
+  status      AttendanceStatus @default(PRESENT)
+  notes       String?
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+
+  // Relations
+  user     User?     @relation(fields: [userId], references: [id])
+  student  Student   @relation(fields: [studentId], references: [id])
+  class    Class     @relation(fields: [classId], references: [id])
+  schedule Schedule  @relation(fields: [scheduleId], references: [id])
+
+  @@unique([studentId, scheduleId, date])
+  @@map("attendances")
+}
+
+model Settings {
+  id                 String   @id @default(cuid())
+  medicalServiceFee  Float    @default(0)
+  currency           String   @default("ARS")
+  language           String   @default("es")
+  timezone           String   @default("America/Argentina/Buenos_Aires")
+  businessName       String?
+  businessAddress    String?
+  businessPhone      String?
+  businessEmail      String?
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+
+  @@map("settings")
+}
+
+model Payment {
+  id            String         @id @default(cuid())
+  studentId     String
+  userId        String?
+  amount        Float
+  status        PaymentStatus  @default(PENDING)
+  method        PaymentMethod?
+  description   String?
+  dueDate       DateTime?
+  paidAt        DateTime?
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+
+  // Relations
+  student Student @relation(fields: [studentId], references: [id])
+  user    User?   @relation(fields: [userId], references: [id])
+
+  @@map("payments")
+}
+
+model TeacherPayment {
+  id          String   @id @default(cuid())
+  teacherId   String
+  amount      Float
+  periodStart DateTime
+  periodEnd   DateTime
+  details     String?  // JSON string with calculation details
+  paidAt      DateTime?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  // Relations
+  teacher Teacher @relation(fields: [teacherId], references: [id])
+
+  @@map("teacher_payments")
+}
+
+model Expense {
+  id          String   @id @default(cuid())
+  description String
+  amount      Float
+  category    String   // e.g., "rent", "utilities", "supplies", "maintenance"
+  date        DateTime
+  receiptUrl  String?
+  notes       String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@map("expenses")
+}
+
+model Event {
+  id          String     @id @default(cuid())
+  title       String
+  description String?
+  type        EventType
+  startDate   DateTime
+  endDate     DateTime
+  location    String?
+  capacity    Int?
+  price       Float?
+  isActive    Boolean    @default(true)
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+
+  // Relations
+  tickets EventTicket[]
+
+  @@map("events")
+}
+
+model EventTicket {
+  id         String   @id @default(cuid())
+  eventId    String
+  studentId  String
+  userId     String?
+  ticketCode String   @unique
+  price      Float
+  status     String   @default("active") // active, used, cancelled
+  purchasedAt DateTime @default(now())
+
+  // Relations
+  event   Event   @relation(fields: [eventId], references: [id])
+  student Student @relation(fields: [studentId], references: [id])
+  user    User?   @relation(fields: [userId], references: [id])
+
+  @@map("event_tickets")
 }
