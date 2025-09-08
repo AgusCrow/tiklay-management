@@ -1,5 +1,6 @@
 "use client"
 
+import Link from "next/link"
 import { Header } from "./header"
 import { SidebarNav } from "./sidebar-nav"
 import { SidebarProvider, SidebarInset } from "@/components/ui/sidebar"
