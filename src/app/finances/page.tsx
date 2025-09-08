@@ -49,9 +49,10 @@ import {
   TrendingUp,
   TrendingDown,
   Calendar,
-  FileText,
-  Download,
-  Filter
+  Receipt,
+  CreditCard,
+  PiggyBank,
+  AlertTriangle
 } from "lucide-react"
 
 // Mock data for demonstration
@@ -63,15 +64,15 @@ const expensesData = [
     category: "rent",
     date: "2024-01-01",
     receiptUrl: null,
-    notes: "Alquiler mensual"
+    notes: "Alquiler mensual del local principal"
   },
   {
     id: "2",
-    description: "Servicios (Luz, Agua, Gas)",
+    description: "Servicios (luz, agua, internet)",
     amount: 25000,
     category: "utilities",
     date: "2024-01-05",
-    receiptUrl: null,
+    receiptUrl: "/receipts/utilities-jan.pdf",
     notes: "Pago de servicios básicos"
   },
   {
@@ -81,117 +82,110 @@ const expensesData = [
     category: "supplies",
     date: "2024-01-10",
     receiptUrl: null,
-    notes: "Productos de limpieza para las salas"
+    notes: "Compra de productos de limpieza"
   },
   {
     id: "4",
-    description: "Pago a profesores",
-    amount: 85000,
-    category: "teacher_payments",
+    description: "Mantenimiento de equipos",
+    amount: 15000,
+    category: "maintenance",
     date: "2024-01-15",
-    receiptUrl: null,
-    notes: "Pago quincenal a profesores"
+    receiptUrl: "/receipts/maintenance-jan.pdf",
+    notes: "Mantenimiento de sonido y aire acondicionado"
   },
   {
     id: "5",
-    description: "Mantenimiento de equipos",
-    amount: 12000,
-    category: "maintenance",
+    description: "Pago a profesores",
+    amount: 85000,
+    category: "salaries",
     date: "2024-01-20",
     receiptUrl: null,
-    notes: "Reparación de sistema de sonido"
+    notes: "Pago mensual a profesores"
   }
 ]
 
-const paymentsData = [
+const teacherPaymentsData = [
   {
     id: "1",
-    studentName: "María García",
-    amount: 8500,
-    date: "2024-01-15",
-    method: "TRANSFER",
-    status: "PAID"
+    teacher: {
+      id: "1",
+      firstName: "Ana",
+      lastName: "Martínez",
+      specialty: "Yoga"
+    },
+    amount: 42250,
+    periodStart: "2024-01-01",
+    periodEnd: "2024-01-31",
+    details: JSON.stringify({
+      totalStudents: 15,
+      baseAmount: 75000,
+      medicalServiceFee: 10000,
+      teacherPercentage: 65,
+      calculation: "(85000 - 10000) * 0.65 = 48750"
+    }),
+    paidAt: "2024-01-25"
   },
   {
     id: "2",
-    studentName: "Juan Pérez",
-    amount: 8500,
-    date: "2024-01-10",
-    method: "MERCADO_PAGO",
-    status: "PAID"
-  },
-  {
-    id: "3",
-    studentName: "Laura López",
-    amount: 8500,
-    date: "2023-12-20",
-    method: "CASH",
-    status: "PAID"
-  },
-  {
-    id: "4",
-    studentName: "Carlos Rodríguez",
-    amount: 8500,
-    date: "2024-01-20",
-    method: null,
-    status: "PENDING"
+    teacher: {
+      id: "2",
+      firstName: "Carlos",
+      lastName: "López",
+      specialty: "Pilates"
+    },
+    amount: 35750,
+    periodStart: "2024-01-01",
+    periodEnd: "2024-01-31",
+    details: JSON.stringify({
+      totalStudents: 10,
+      baseAmount: 60000,
+      medicalServiceFee: 10000,
+      teacherPercentage: 65,
+      calculation: "(60000 - 10000) * 0.65 = 32500"
+    }),
+    paidAt: "2024-01-25"
   }
 ]
 
-const categoryLabels = {
-  rent: "Alquiler",
-  utilities: "Servicios",
-  supplies: "Insumos",
-  maintenance: "Mantenimiento",
-  teacher_payments: "Pagos a Profesores",
-  marketing: "Marketing",
-  insurance: "Seguros",
-  taxes: "Impuestos",
-  other: "Otros"
-}
+const categoryOptions = [
+  { value: "rent", label: "Alquiler" },
+  { value: "utilities", label: "Servicios" },
+  { value: "supplies", label: "Materiales" },
+  { value: "maintenance", label: "Mantenimiento" },
+  { value: "salaries", label: "Salarios" },
+  { value: "marketing", label: "Marketing" },
+  { value: "insurance", label: "Seguros" },
+  { value: "other", label: "Otros" }
+]
 
 export default function FinancesPage() {
   const [expenses, setExpenses] = useState(expensesData)
-  const [payments, setPayments] = useState(paymentsData)
+  const [teacherPayments, setTeacherPayments] = useState(teacherPaymentsData)
   const [searchTerm, setSearchTerm] = useState("")
   const [isAddExpenseDialogOpen, setIsAddExpenseDialogOpen] = useState(false)
-  const [selectedCategory, setSelectedCategory] = useState("all")
-  const [selectedMonth, setSelectedMonth] = useState("all")
+  const [isAddPaymentDialogOpen, setIsAddPaymentDialogOpen] = useState(false)
 
-  const filteredExpenses = expenses.filter(expense => {
-    const matchesSearch = expense.description.toLowerCase().includes(searchTerm.toLowerCase()) ||
-                         expense.notes?.toLowerCase().includes(searchTerm.toLowerCase())
-    const matchesCategory = selectedCategory === "all" || expense.category === selectedCategory
-    return matchesSearch && matchesCategory
-  })
-
-  const totalIncome = payments
-    .filter(p => p.status === "PAID")
-    .reduce((sum, payment) => sum + payment.amount, 0)
-
-  const totalExpenses = expenses.reduce((sum, expense) => sum + expense.amount, 0)
-
-  const netProfit = totalIncome - totalExpenses
+  const filteredExpenses = expenses.filter(expense =>
+    expense.description.toLowerCase().includes(searchTerm.toLowerCase()) ||
+    expense.category.toLowerCase().includes(searchTerm.toLowerCase())
+  )
 
   const getCategoryBadge = (category: string) => {
-    const colors = {
-      rent: "bg-red-100 text-red-800",
-      utilities: "bg-blue-100 text-blue-800",
-      supplies: "bg-green-100 text-green-800",
-      maintenance: "bg-yellow-100 text-yellow-800",
-      teacher_payments: "bg-purple-100 text-purple-800",
-      marketing: "bg-orange-100 text-orange-800",
-      insurance: "bg-indigo-100 text-indigo-800",
-      taxes: "bg-gray-100 text-gray-800",
-      other: "bg-pink-100 text-pink-800"
-    }
-    
-    return (
-      <Badge className={colors[category as keyof typeof colors] || "bg-gray-100 text-gray-800"}>
-        {categoryLabels[category as keyof typeof categoryLabels] || category}
-      </Badge>
-    )
+    const categoryObj = categoryOptions.find(opt => opt.value === category)
+    return <Badge variant="outline">{categoryObj?.label || category}</Badge>
   }
+
+  const formatCurrency = (amount: number) => {
+    return new Intl.NumberFormat('es-AR', {
+      style: 'currency',
+      currency: 'ARS'
+    }).format(amount)
+  }
+
+  const totalExpenses = expenses.reduce((sum, expense) => sum + expense.amount, 0)
+  const totalTeacherPayments = teacherPayments.reduce((sum, payment) => sum + payment.amount, 0)
+  const estimatedIncome = 300000 // Mock estimated income
+  const netProfit = estimatedIncome - totalExpenses - totalTeacherPayments
 
   return (
     <div className="space-y-6">
@@ -199,17 +193,13 @@ export default function FinancesPage() {
         <div>
           <h1 className="text-3xl font-bold tracking-tight">Finanzas</h1>
           <p className="text-muted-foreground">
-            Gestiona ingresos, gastos y análisis financiero.
+            Gestiona ingresos, gastos y pagos a profesores.
           </p>
         </div>
         <div className="flex items-center space-x-2">
-          <Button variant="outline">
-            <Download className="mr-2 h-4 w-4" />
-            Exportar
-          </Button>
           <Dialog open={isAddExpenseDialogOpen} onOpenChange={setIsAddExpenseDialogOpen}>
             <DialogTrigger asChild>
-              <Button>
+              <Button variant="outline">
                 <Plus className="mr-2 h-4 w-4" />
                 Nuevo Gasto
               </Button>
@@ -218,7 +208,7 @@ export default function FinancesPage() {
               <DialogHeader>
                 <DialogTitle>Registrar Nuevo Gasto</DialogTitle>
                 <DialogDescription>
-                  Registra un gasto en el sistema.
+                  Registra un nuevo gasto o expense.
                 </DialogDescription>
               </DialogHeader>
               <div className="grid gap-4 py-4">
@@ -238,9 +228,9 @@ export default function FinancesPage() {
                         <SelectValue placeholder="Seleccionar" />
                       </SelectTrigger>
                       <SelectContent>
-                        {Object.entries(categoryLabels).map(([key, label]) => (
-                          <SelectItem key={key} value={key}>
-                            {label}
+                        {categoryOptions.map((option) => (
+                          <SelectItem key={option.value} value={option.value}>
+                            {option.label}
                           </SelectItem>
                         ))}
                       </SelectContent>
@@ -263,6 +253,74 @@ export default function FinancesPage() {
               </DialogFooter>
             </DialogContent>
           </Dialog>
+          <Dialog open={isAddPaymentDialogOpen} onOpenChange={setIsAddPaymentDialogOpen}>
+            <DialogTrigger asChild>
+              <Button>
+                <Plus className="mr-2 h-4 w-4" />
+                Pago a Profesor
+              </Button>
+            </DialogTrigger>
+            <DialogContent className="sm:max-w-[500px]">
+              <DialogHeader>
+                <DialogTitle>Registrar Pago a Profesor</DialogTitle>
+                <DialogDescription>
+                  Calcula y registra el pago a un profesor.
+                </DialogDescription>
+              </DialogHeader>
+              <div className="grid gap-4 py-4">
+                <div className="space-y-2">
+                  <Label htmlFor="teacher">Profesor</Label>
+                  <Select>
+                    <SelectTrigger>
+                      <SelectValue placeholder="Seleccionar profesor" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="1">Ana Martínez - Yoga</SelectItem>
+                      <SelectItem value="2">Carlos López - Pilates</SelectItem>
+                      <SelectItem value="3">Laura García - Ballet</SelectItem>
+                      <SelectItem value="4">Miguel Rodríguez - Zumba</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="grid grid-cols-2 gap-4">
+                  <div className="space-y-2">
+                    <Label htmlFor="periodStart">Inicio del Período</Label>
+                    <Input id="periodStart" type="date" />
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="periodEnd">Fin del Período</Label>
+                    <Input id="periodEnd" type="date" />
+                  </div>
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="baseAmount">Monto Base Total</Label>
+                  <Input id="baseAmount" type="number" placeholder="75000" />
+                </div>
+                <div className="bg-gray-50 p-3 rounded-lg">
+                  <div className="text-sm font-medium mb-2">Cálculo del Pago</div>
+                  <div className="space-y-1 text-sm">
+                    <div className="flex justify-between">
+                      <span>Servicio Médico:</span>
+                      <span>$10.000</span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span>Total:</span>
+                      <span>$85.000</span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span>Profesor (65%):</span>
+                      <span className="font-medium">$48.750</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+              <DialogFooter>
+                <Button type="submit" onClick={() => setIsAddPaymentDialogOpen(false)}>
+                  Registrar Pago
+                </Button>
+              </DialogFooter>
+            </DialogContent>
+          </Dialog>
         </div>
       </div>
 
@@ -270,27 +328,23 @@ export default function FinancesPage() {
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Ingresos Totales</CardTitle>
-            <TrendingUp className="h-4 w-4 text-green-600" />
+            <CardTitle className="text-sm font-medium">Ingresos Estimados</CardTitle>
+            <TrendingUp className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold text-green-600">
-              ${totalIncome.toLocaleString()}
-            </div>
+            <div className="text-2xl font-bold">{formatCurrency(estimatedIncome)}</div>
             <p className="text-xs text-muted-foreground">
-              {payments.filter(p => p.status === "PAID").length} pagos recibidos
+              +12% desde el mes pasado
             </p>
           </CardContent>
         </Card>
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Gastos Totales</CardTitle>
-            <TrendingDown className="h-4 w-4 text-red-600" />
+            <CardTitle className="text-sm font-medium">Total Gastos</CardTitle>
+            <TrendingDown className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold text-red-600">
-              ${totalExpenses.toLocaleString()}
-            </div>
+            <div className="text-2xl font-bold">{formatCurrency(totalExpenses)}</div>
             <p className="text-xs text-muted-foreground">
               {expenses.length} gastos registrados
             </p>
@@ -298,64 +352,49 @@ export default function FinancesPage() {
         </Card>
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+            <CardTitle className="text-sm font-medium">Pagos a Profesores</CardTitle>
+            <PiggyBank className="h-4 w-4 text-muted-foreground" />
+          </CardHeader>
+          <CardContent>
+            <div className="text-2xl font-bold">{formatCurrency(totalTeacherPayments)}</div>
+            <p className="text-xs text-muted-foreground">
+              {teacherPayments.length} pagos realizados
+            </p>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
             <CardTitle className="text-sm font-medium">Beneficio Neto</CardTitle>
-            <DollarSign className="h-4 w-4 text-muted-foreground" />
+            {netProfit >= 0 ? (
+              <TrendingUp className="h-4 w-4 text-green-600" />
+            ) : (
+              <AlertTriangle className="h-4 w-4 text-red-600" />
+            )}
           </CardHeader>
           <CardContent>
             <div className={`text-2xl font-bold ${netProfit >= 0 ? 'text-green-600' : 'text-red-600'}`}>
-              ${netProfit.toLocaleString()}
+              {formatCurrency(netProfit)}
             </div>
             <p className="text-xs text-muted-foreground">
               {netProfit >= 0 ? 'Positivo' : 'Negativo'}
             </p>
           </CardContent>
         </Card>
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Margen de Beneficio</CardTitle>
-            <FileText className="h-4 w-4 text-muted-foreground" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">
-              {totalIncome > 0 ? ((netProfit / totalIncome) * 100).toFixed(1) : 0}%
-            </div>
-            <p className="text-xs text-muted-foreground">
-              Sobre ingresos totales
-            </p>
-          </CardContent>
-        </Card>
       </div>
 
-      <div className="grid gap-6 md:grid-cols-2">
+      <div className="grid gap-4 md:grid-cols-2">
         {/* Expenses Table */}
         <Card>
           <CardHeader>
-            <div className="flex justify-between items-center">
-              <CardTitle>Gastos</CardTitle>
-              <div className="flex items-center space-x-2">
-                <Select value={selectedCategory} onValueChange={setSelectedCategory}>
-                  <SelectTrigger className="w-32">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="all">Todas</SelectItem>
-                    {Object.entries(categoryLabels).map(([key, label]) => (
-                      <SelectItem key={key} value={key}>
-                        {label}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-                <div className="relative">
-                  <Search className="absolute left-2 top-2.5 h-4 w-4 text-muted-foreground" />
-                  <Input
-                    placeholder="Buscar gastos..."
-                    value={searchTerm}
-                    onChange={(e) => setSearchTerm(e.target.value)}
-                    className="pl-8 max-w-xs"
-                  />
-                </div>
-              </div>
+            <CardTitle>Gastos</CardTitle>
+            <div className="flex items-center space-x-2">
+              <Search className="h-4 w-4 text-muted-foreground" />
+              <Input
+                placeholder="Buscar gastos..."
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+                className="max-w-sm"
+              />
             </div>
           </CardHeader>
           <CardContent>
@@ -387,8 +426,8 @@ export default function FinancesPage() {
                         {getCategoryBadge(expense.category)}
                       </TableCell>
                       <TableCell>
-                        <div className="text-red-600 font-medium">
-                          -${expense.amount.toLocaleString()}
+                        <div className="font-medium">
+                          {formatCurrency(expense.amount)}
                         </div>
                       </TableCell>
                       <TableCell>
@@ -409,6 +448,12 @@ export default function FinancesPage() {
                               <Eye className="mr-2 h-4 w-4" />
                               Ver Detalles
                             </DropdownMenuItem>
+                            {expense.receiptUrl && (
+                              <DropdownMenuItem>
+                                <Receipt className="mr-2 h-4 w-4" />
+                                Ver Comprobante
+                              </DropdownMenuItem>
+                            )}
                             <DropdownMenuItem>
                               <Edit className="mr-2 h-4 w-4" />
                               Editar
@@ -429,44 +474,83 @@ export default function FinancesPage() {
           </CardContent>
         </Card>
 
-        {/* Recent Income */}
+        {/* Teacher Payments Table */}
         <Card>
           <CardHeader>
-            <CardTitle>Ingresos Recientes</CardTitle>
+            <CardTitle>Pagos a Profesores</CardTitle>
           </CardHeader>
           <CardContent>
             <div className="rounded-md border max-h-96 overflow-y-auto">
               <Table>
                 <TableHeader>
                   <TableRow>
-                    <TableHead>Estudiante</TableHead>
+                    <TableHead>Profesor</TableHead>
+                    <TableHead>Período</TableHead>
                     <TableHead>Monto</TableHead>
-                    <TableHead>Fecha</TableHead>
                     <TableHead>Estado</TableHead>
+                    <TableHead>Acciones</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {payments.map((payment) => (
+                  {teacherPayments.map((payment) => (
                     <TableRow key={payment.id}>
                       <TableCell>
-                        <div className="font-medium">{payment.studentName}</div>
-                      </TableCell>
-                      <TableCell>
-                        <div className="text-green-600 font-medium">
-                          +${payment.amount.toLocaleString()}
+                        <div>
+                          <div className="font-medium">
+                            {payment.teacher.firstName} {payment.teacher.lastName}
+                          </div>
+                          <div className="text-sm text-muted-foreground">
+                            {payment.teacher.specialty}
+                          </div>
                         </div>
                       </TableCell>
                       <TableCell>
                         <div className="text-sm">
-                          {new Date(payment.date).toLocaleDateString('es-ES')}
+                          {new Date(payment.periodStart).toLocaleDateString('es-ES')} - {' '}
+                          {new Date(payment.periodEnd).toLocaleDateString('es-ES')}
                         </div>
                       </TableCell>
                       <TableCell>
-                        {payment.status === "PAID" ? (
+                        <div className="font-medium">
+                          {formatCurrency(payment.amount)}
+                        </div>
+                      </TableCell>
+                      <TableCell>
+                        {payment.paidAt ? (
                           <Badge className="bg-green-100 text-green-800">Pagado</Badge>
                         ) : (
                           <Badge className="bg-yellow-100 text-yellow-800">Pendiente</Badge>
                         )}
+                      </TableCell>
+                      <TableCell>
+                        <DropdownMenu>
+                          <DropdownMenuTrigger asChild>
+                            <Button variant="ghost" className="h-8 w-8 p-0">
+                              <MoreHorizontal className="h-4 w-4" />
+                            </Button>
+                          </DropdownMenuTrigger>
+                          <DropdownMenuContent align="end">
+                            <DropdownMenuLabel>Acciones</DropdownMenuLabel>
+                            <DropdownMenuItem>
+                              <Eye className="mr-2 h-4 w-4" />
+                              Ver Detalles
+                            </DropdownMenuItem>
+                            <DropdownMenuItem>
+                              <Calculator className="mr-2 h-4 w-4" />
+                              Ver Cálculo
+                            </DropdownMenuItem>
+                            {!payment.paidAt && (
+                              <DropdownMenuItem>
+                                <CreditCard className="mr-2 h-4 w-4" />
+                                Marcar como Pagado
+                              </DropdownMenuItem>
+                            )}
+                            <DropdownMenuItem>
+                              <Edit className="mr-2 h-4 w-4" />
+                              Editar
+                            </DropdownMenuItem>
+                          </DropdownMenuContent>
+                        </DropdownMenu>
                       </TableCell>
                     </TableRow>
                   ))}

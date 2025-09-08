@@ -40,6 +40,12 @@ export async function GET(request: NextRequest) {
                   }
                 }
               }
+            },
+            user: {
+              select: {
+                name: true,
+                email: true
+              }
             }
           }
         },
@@ -54,19 +60,7 @@ export async function GET(request: NextRequest) {
       }
     })
 
-    // Calculate revenue and tickets sold for each event
-    const eventsWithStats = events.map(event => {
-      const ticketsSold = event.tickets.length
-      const revenue = event.tickets.reduce((sum, ticket) => sum + ticket.price, 0)
-      
-      return {
-        ...event,
-        ticketsSold,
-        revenue
-      }
-    })
-
-    return NextResponse.json(eventsWithStats)
+    return NextResponse.json(events)
   } catch (error) {
     console.error("Error fetching events:", error)
     return NextResponse.json(
@@ -87,7 +81,8 @@ export async function POST(request: NextRequest) {
       endDate,
       location,
       capacity,
-      price
+      price,
+      isActive
     } = body
 
     const event = await db.event.create({
@@ -99,7 +94,8 @@ export async function POST(request: NextRequest) {
         endDate: new Date(endDate),
         location,
         capacity: capacity || 0,
-        price: price || 0
+        price: price || 0,
+        isActive: isActive !== undefined ? isActive : true
       },
       include: {
         tickets: {
@@ -113,7 +109,18 @@ export async function POST(request: NextRequest) {
                   }
                 }
               }
+            },
+            user: {
+              select: {
+                name: true,
+                email: true
+              }
             }
+          }
+        },
+        _count: {
+          select: {
+            tickets: true
           }
         }
       }

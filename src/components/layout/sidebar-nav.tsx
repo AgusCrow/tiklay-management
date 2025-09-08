@@ -8,7 +8,7 @@ import {
   Users, 
   Calendar, 
   CreditCard, 
-  Event, 
+  CalendarDays, 
   TrendingUp, 
   FileText, 
   Settings,
@@ -22,7 +22,7 @@ const navigation = [
   { name: "Classes", href: "/classes", icon: BookOpen },
   { name: "Schedule", href: "/schedule", icon: Calendar },
   { name: "Payments", href: "/payments", icon: CreditCard },
-  { name: "Events", href: "/events", icon: Event },
+  { name: "Events", href: "/events", icon: CalendarDays },
   { name: "Finances", href: "/finances", icon: DollarSign },
   { name: "Reports", href: "/reports", icon: TrendingUp },
   { name: "Settings", href: "/settings", icon: Settings },
@@ -35,6 +35,7 @@ export function SidebarNav() {
     <nav className="flex flex-col gap-2 p-4">
       {navigation.map((item) => {
         const isActive = pathname === item.href
+        const Icon = item.icon
         return (
           <Link
             key={item.name}
@@ -46,7 +47,7 @@ export function SidebarNav() {
                 : "text-muted-foreground hover:bg-accent hover:text-accent-foreground"
             )}
           >
-            <item.icon className="h-4 w-4" />
+            <Icon className="h-4 w-4" />
             {item.name}
           </Link>
         )

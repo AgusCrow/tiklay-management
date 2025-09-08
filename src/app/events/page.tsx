@@ -50,7 +50,7 @@ import {
   MapPin,
   Users,
   Ticket,
-  DollarSign,
+  CreditCard,
   QrCode
 } from "lucide-react"
 
@@ -61,70 +61,88 @@ const eventsData = [
     title: "Workshop de Verano",
     description: "Intensivo de verano con profesores invitados",
     type: "WORKSHOP",
-    startDate: "2024-02-15T10:00:00",
-    endDate: "2024-02-15T18:00:00",
+    startDate: "2024-02-15T09:00:00",
+    endDate: "2024-02-15T17:00:00",
     location: "Sala Principal",
     capacity: 50,
-    price: 3500,
-    isActive: true,
+    price: 15000,
     ticketsSold: 35,
-    revenue: 122500
+    isActive: true,
+    tickets: [
+      {
+        id: "1",
+        student: { firstName: "María", lastName: "García" },
+        ticketCode: "TCK001",
+        price: 15000,
+        status: "active",
+        purchasedAt: "2024-01-10T10:00:00"
+      },
+      {
+        id: "2",
+        student: { firstName: "Juan", lastName: "Pérez" },
+        ticketCode: "TCK002",
+        price: 15000,
+        status: "active",
+        purchasedAt: "2024-01-12T14:30:00"
+      }
+    ]
   },
   {
     id: "2",
-    title: "Show de Fin de Año",
+    title: "Recital de Fin de Año",
     description: "Presentación anual de todos los alumnos",
     type: "PERFORMANCE",
-    startDate: "2024-12-20T19:00:00",
-    endDate: "2024-12-20T22:00:00",
+    startDate: "2024-12-20T18:00:00",
+    endDate: "2024-12-20T21:00:00",
     location: "Teatro Municipal",
     capacity: 200,
-    price: 2500,
+    price: 5000,
+    ticketsSold: 180,
     isActive: true,
-    ticketsSold: 150,
-    revenue: 375000
+    tickets: []
   },
   {
     id: "3",
     title: "Competencia Interna",
-    description: "Competencia de ballet y jazz",
+    description: "Competencia de ballet y jazz entre alumnos",
     type: "COMPETITION",
     startDate: "2024-03-10T09:00:00",
-    endDate: "2024-03-10T17:00:00",
+    endDate: "2024-03-10T18:00:00",
     location: "Sala A y B",
     capacity: 100,
     price: 0,
-    isActive: true,
     ticketsSold: 80,
-    revenue: 0
+    isActive: true,
+    tickets: []
   },
   {
     id: "4",
     title: "Clase Abierta",
-    description: "Clase demostrativa gratuita",
+    description: "Clase demostrativa gratuita para nuevos alumnos",
     type: "SOCIAL",
-    startDate: "2024-01-20T11:00:00",
-    endDate: "2024-01-20T12:00:00",
+    startDate: "2024-01-25T16:00:00",
+    endDate: "2024-01-25T17:00:00",
     location: "Sala C",
     capacity: 30,
     price: 0,
-    isActive: false,
     ticketsSold: 25,
-    revenue: 0
+    isActive: true,
+    tickets: []
   }
 ]
 
-const eventTypeLabels = {
-  WORKSHOP: "Workshop",
-  PERFORMANCE: "Presentación",
-  COMPETITION: "Competencia",
-  SOCIAL: "Social"
-}
+const studentsData = [
+  { id: "1", name: "María García", email: "maria.garcia@email.com" },
+  { id: "2", name: "Juan Pérez", email: "juan.perez@email.com" },
+  { id: "3", name: "Laura López", email: "laura.lopez@email.com" },
+  { id: "4", name: "Carlos Rodríguez", email: "carlos.rodriguez@email.com" }
+]
 
 export default function EventsPage() {
   const [events, setEvents] = useState(eventsData)
   const [searchTerm, setSearchTerm] = useState("")
   const [isAddDialogOpen, setIsAddDialogOpen] = useState(false)
+  const [isSellTicketDialogOpen, setIsSellTicketDialogOpen] = useState(false)
   const [selectedEvent, setSelectedEvent] = useState(null)
 
   const filteredEvents = events.filter(event =>
@@ -133,24 +151,24 @@ export default function EventsPage() {
   )
 
   const getTypeBadge = (type: string) => {
-    const colors = {
-      WORKSHOP: "bg-blue-100 text-blue-800",
-      PERFORMANCE: "bg-purple-100 text-purple-800",
-      COMPETITION: "bg-orange-100 text-orange-800",
-      SOCIAL: "bg-green-100 text-green-800"
+    switch (type) {
+      case "WORKSHOP":
+        return <Badge className="bg-blue-100 text-blue-800">Workshop</Badge>
+      case "PERFORMANCE":
+        return <Badge className="bg-purple-100 text-purple-800">Recital</Badge>
+      case "COMPETITION":
+        return <Badge className="bg-red-100 text-red-800">Competencia</Badge>
+      case "SOCIAL":
+        return <Badge className="bg-green-100 text-green-800">Social</Badge>
+      default:
+        return <Badge variant="outline">{type}</Badge>
     }
-    
-    return (
-      <Badge className={colors[type as keyof typeof colors] || "bg-gray-100 text-gray-800"}>
-        {eventTypeLabels[type as keyof typeof eventTypeLabels] || type}
-      </Badge>
-    )
   }
 
   const formatDate = (dateString: string) => {
     return new Date(dateString).toLocaleDateString('es-ES', {
       day: '2-digit',
-      month: 'short',
+      month: '2-digit',
       year: 'numeric',
       hour: '2-digit',
       minute: '2-digit'
@@ -177,90 +195,92 @@ export default function EventsPage() {
             Gestiona eventos, venta de entradas y asistentes.
           </p>
         </div>
-        <Dialog open={isAddDialogOpen} onOpenChange={setIsAddDialogOpen}>
-          <DialogTrigger asChild>
-            <Button>
-              <Plus className="mr-2 h-4 w-4" />
-              Nuevo Evento
-            </Button>
-          </DialogTrigger>
-          <DialogContent className="sm:max-w-[500px]">
-            <DialogHeader>
-              <DialogTitle>Crear Nuevo Evento</DialogTitle>
-              <DialogDescription>
-                Configura un nuevo evento con venta de entradas.
-              </DialogDescription>
-            </DialogHeader>
-            <div className="grid gap-4 py-4">
-              <div className="space-y-2">
-                <Label htmlFor="title">Título del Evento</Label>
-                <Input id="title" placeholder="Workshop de Verano" />
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="description">Descripción</Label>
-                <Input id="description" placeholder="Intensivo de verano con profesores invitados" />
-              </div>
-              <div className="grid grid-cols-2 gap-4">
-                <div className="space-y-2">
-                  <Label htmlFor="type">Tipo de Evento</Label>
-                  <Select>
-                    <SelectTrigger>
-                      <SelectValue placeholder="Seleccionar tipo" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="WORKSHOP">Workshop</SelectItem>
-                      <SelectItem value="PERFORMANCE">Presentación</SelectItem>
-                      <SelectItem value="COMPETITION">Competencia</SelectItem>
-                      <SelectItem value="SOCIAL">Social</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="location">Ubicación</Label>
-                  <Input id="location" placeholder="Sala Principal" />
-                </div>
-              </div>
-              <div className="grid grid-cols-2 gap-4">
-                <div className="space-y-2">
-                  <Label htmlFor="startDate">Fecha y Hora Inicio</Label>
-                  <Input id="startDate" type="datetime-local" />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="endDate">Fecha y Hora Fin</Label>
-                  <Input id="endDate" type="datetime-local" />
-                </div>
-              </div>
-              <div className="grid grid-cols-2 gap-4">
-                <div className="space-y-2">
-                  <Label htmlFor="capacity">Capacidad</Label>
-                  <Input id="capacity" type="number" placeholder="50" />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="price">Precio de Entrada</Label>
-                  <Input id="price" type="number" placeholder="3500" />
-                </div>
-              </div>
-            </div>
-            <DialogFooter>
-              <Button type="submit" onClick={() => setIsAddDialogOpen(false)}>
-                Crear Evento
+        <div className="flex items-center space-x-2">
+          <Dialog open={isAddDialogOpen} onOpenChange={setIsAddDialogOpen}>
+            <DialogTrigger asChild>
+              <Button>
+                <Plus className="mr-2 h-4 w-4" />
+                Nuevo Evento
               </Button>
-            </DialogFooter>
-          </DialogContent>
-        </Dialog>
+            </DialogTrigger>
+            <DialogContent className="sm:max-w-[500px]">
+              <DialogHeader>
+                <DialogTitle>Crear Nuevo Evento</DialogTitle>
+                <DialogDescription>
+                  Configura un nuevo evento con venta de entradas.
+                </DialogDescription>
+              </DialogHeader>
+              <div className="grid gap-4 py-4">
+                <div className="space-y-2">
+                  <Label htmlFor="title">Título del Evento</Label>
+                  <Input id="title" placeholder="Workshop de Verano" />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="description">Descripción</Label>
+                  <Input id="description" placeholder="Intensivo de verano con profesores invitados" />
+                </div>
+                <div className="grid grid-cols-2 gap-4">
+                  <div className="space-y-2">
+                    <Label htmlFor="type">Tipo de Evento</Label>
+                    <Select>
+                      <SelectTrigger>
+                        <SelectValue placeholder="Seleccionar tipo" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="WORKSHOP">Workshop</SelectItem>
+                        <SelectItem value="PERFORMANCE">Recital</SelectItem>
+                        <SelectItem value="COMPETITION">Competencia</SelectItem>
+                        <SelectItem value="SOCIAL">Social</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="location">Ubicación</Label>
+                    <Input id="location" placeholder="Sala Principal" />
+                  </div>
+                </div>
+                <div className="grid grid-cols-2 gap-4">
+                  <div className="space-y-2">
+                    <Label htmlFor="startDate">Fecha y Hora Inicio</Label>
+                    <Input id="startDate" type="datetime-local" />
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="endDate">Fecha y Hora Fin</Label>
+                    <Input id="endDate" type="datetime-local" />
+                  </div>
+                </div>
+                <div className="grid grid-cols-2 gap-4">
+                  <div className="space-y-2">
+                    <Label htmlFor="capacity">Capacidad</Label>
+                    <Input id="capacity" type="number" placeholder="50" />
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="price">Precio de Entrada</Label>
+                    <Input id="price" type="number" placeholder="15000" />
+                  </div>
+                </div>
+              </div>
+              <DialogFooter>
+                <Button type="submit" onClick={() => setIsAddDialogOpen(false)}>
+                  Crear Evento
+                </Button>
+              </DialogFooter>
+            </DialogContent>
+          </Dialog>
+        </div>
       </div>
 
       {/* Summary Cards */}
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Total Eventos</CardTitle>
+            <CardTitle className="text-sm font-medium">Eventos Activos</CardTitle>
             <Calendar className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
             <div className="text-2xl font-bold">4</div>
             <p className="text-xs text-muted-foreground">
-              3 activos
+              2 este mes
             </p>
           </CardContent>
         </Card>
@@ -270,7 +290,7 @@ export default function EventsPage() {
             <Ticket className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">290</div>
+            <div className="text-2xl font-bold">320</div>
             <p className="text-xs text-muted-foreground">
               Total capacidad: 380
             </p>
@@ -279,10 +299,10 @@ export default function EventsPage() {
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
             <CardTitle className="text-sm font-medium">Ingresos por Eventos</CardTitle>
-            <DollarSign className="h-4 w-4 text-muted-foreground" />
+            <CreditCard className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">$497.500</div>
+            <div className="text-2xl font-bold">$525.000</div>
             <p className="text-xs text-muted-foreground">
               Este mes
             </p>
@@ -291,12 +311,12 @@ export default function EventsPage() {
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
             <CardTitle className="text-sm font-medium">Próximo Evento</CardTitle>
-            <Users className="h-4 w-4 text-muted-foreground" />
+            <MapPin className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">15</div>
+            <div className="text-2xl font-bold">5 días</div>
             <p className="text-xs text-muted-foreground">
-              días restantes
+              Workshop de Verano
             </p>
           </CardContent>
         </Card>
@@ -325,7 +345,7 @@ export default function EventsPage() {
                   <TableHead>Fecha</TableHead>
                   <TableHead>Ubicación</TableHead>
                   <TableHead>Entradas</TableHead>
-                  <TableHead>Ingresos</TableHead>
+                  <TableHead>Precio</TableHead>
                   <TableHead>Estado</TableHead>
                   <TableHead>Acciones</TableHead>
                 </TableRow>
@@ -357,15 +377,16 @@ export default function EventsPage() {
                     </TableCell>
                     <TableCell>
                       <div className="flex items-center space-x-2">
-                        <div className="text-sm">
+                        <Users className="h-4 w-4" />
+                        <span className="text-sm">
                           {event.ticketsSold}/{event.capacity}
-                        </div>
+                        </span>
                         {getCapacityBadge(event.ticketsSold, event.capacity)}
                       </div>
                     </TableCell>
                     <TableCell>
                       <div className="text-sm font-medium">
-                        {event.price > 0 ? `$${event.revenue.toLocaleString()}` : "Gratis"}
+                        {event.price > 0 ? `$${event.price.toLocaleString()}` : "Gratis"}
                       </div>
                     </TableCell>
                     <TableCell>
@@ -388,13 +409,18 @@ export default function EventsPage() {
                             <Eye className="mr-2 h-4 w-4" />
                             Ver Detalles
                           </DropdownMenuItem>
-                          <DropdownMenuItem>
-                            <Ticket className="mr-2 h-4 w-4" />
-                            Gestionar Entradas
-                          </DropdownMenuItem>
+                          {event.price > 0 && (
+                            <DropdownMenuItem onClick={() => {
+                              setSelectedEvent(event)
+                              setIsSellTicketDialogOpen(true)
+                            }}>
+                              <Ticket className="mr-2 h-4 w-4" />
+                              Vender Entrada
+                            </DropdownMenuItem>
+                          )}
                           <DropdownMenuItem>
                             <QrCode className="mr-2 h-4 w-4" />
-                            Generar QR
+                            Ver Códigos QR
                           </DropdownMenuItem>
                           <DropdownMenuItem>
                             <Edit className="mr-2 h-4 w-4" />
@@ -415,6 +441,63 @@ export default function EventsPage() {
           </div>
         </CardContent>
       </Card>
+
+      {/* Sell Ticket Dialog */}
+      <Dialog open={isSellTicketDialogOpen} onOpenChange={setIsSellTicketDialogOpen}>
+        <DialogContent className="sm:max-w-[425px]">
+          <DialogHeader>
+            <DialogTitle>Vender Entrada</DialogTitle>
+            <DialogDescription>
+              Vende una entrada para el evento: {selectedEvent?.title}
+            </DialogDescription>
+          </DialogHeader>
+          <div className="grid gap-4 py-4">
+            <div className="space-y-2">
+              <Label htmlFor="student">Estudiante</Label>
+              <Select>
+                <SelectTrigger>
+                  <SelectValue placeholder="Seleccionar estudiante" />
+                </SelectTrigger>
+                <SelectContent>
+                  {studentsData.map((student) => (
+                    <SelectItem key={student.id} value={student.id}>
+                      {student.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="price">Precio</Label>
+              <Input 
+                id="price" 
+                type="number" 
+                value={selectedEvent?.price || 0} 
+                disabled 
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="method">Método de Pago</Label>
+              <Select>
+                <SelectTrigger>
+                  <SelectValue placeholder="Método" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="CASH">Efectivo</SelectItem>
+                  <SelectItem value="TRANSFER">Transferencia</SelectItem>
+                  <SelectItem value="MERCADO_PAGO">Mercado Pago</SelectItem>
+                  <SelectItem value="CREDIT_CARD">Tarjeta de Crédito</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
+          <DialogFooter>
+            <Button type="submit" onClick={() => setIsSellTicketDialogOpen(false)}>
+              Vender Entrada
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   )
 }

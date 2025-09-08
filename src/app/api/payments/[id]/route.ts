@@ -38,9 +38,11 @@ export async function GET(
     // Get medical service fee for calculation
     const settings = await db.settings.findFirst()
     const medicalServiceFee = settings?.medicalServiceFee || 0
+    
+    // Calculate payment breakdown
     const baseAmount = payment.amount - medicalServiceFee
-    const teacherShare = (payment.amount - medicalServiceFee) * 0.65
-    const spaceShare = (payment.amount - medicalServiceFee) * 0.35 + medicalServiceFee
+    const teacherShare = baseAmount * 0.65
+    const spaceShare = baseAmount * 0.35 + medicalServiceFee
 
     const paymentWithDetails = {
       ...payment,
@@ -70,16 +72,18 @@ export async function PUT(
       status,
       method,
       paidAt,
-      description
+      description,
+      dueDate
     } = body
 
-    const updatedPayment = await db.payment.update({
+    const payment = await db.payment.update({
       where: { id: params.id },
       data: {
         status,
         method,
         paidAt: paidAt ? new Date(paidAt) : null,
-        description
+        description,
+        dueDate: dueDate ? new Date(dueDate) : null
       },
       include: {
         student: {
@@ -101,7 +105,7 @@ export async function PUT(
       }
     })
 
-    return NextResponse.json(updatedPayment)
+    return NextResponse.json(payment)
   } catch (error) {
     console.error("Error updating payment:", error)
     return NextResponse.json(
